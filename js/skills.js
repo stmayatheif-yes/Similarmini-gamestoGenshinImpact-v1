@@ -1,42 +1,38 @@
 import * as THREE from 'three';
 import { scene } from './core.js';
-import { ELEMENT, ELEMENT_INFO } from './elements.js';
 
 export const SKILLS = {
-  hydro:   { element: ELEMENT.HYDRO,   name: '水波', cd: 5, radius: 4.5, damage: 15, color: ELEMENT_INFO.hydro.color },
-  cryo:    { element: ELEMENT.CRYO,    name: '冰霜', cd: 6, radius: 4.0, damage: 15, color: ELEMENT_INFO.cryo.color },
-  electro: { element: ELEMENT.ELECTRO, name: '雷击', cd: 5, radius: 4.5, damage: 15, color: ELEMENT_INFO.electro.color },
+  hydro:   { element: 'hydro',   name: '水波',     cd: 5, radius: 4.5, damage: 18, color: 0x3ba9ff },
+  pyro:    { element: 'pyro',    name: '火焰爆發', cd: 5, radius: 4.0, damage: 22, color: 0xff6b35 },
+  cryo:    { element: 'cryo',    name: '冰霜領域', cd: 6, radius: 4.2, damage: 18, color: 0x9be8ff },
+  electro: { element: 'electro', name: '雷擊',     cd: 5, radius: 4.0, damage: 20, color: 0xb967ff },
 };
 
-export const skillCD = { hydro: 0, cryo: 0, electro: 0 };
+/* 每個角色獨立 CD */
+export const skillCD = { hydro: 0, pyro: 0, cryo: 0, electro: 0 };
 
 export function updateSkillCDs(dt) {
   for (const k in skillCD) if (skillCD[k] > 0) skillCD[k] -= dt;
 }
-
 export function canUseSkill(key) { return skillCD[key] <= 0; }
 
-/* ---------- 視覺特效 ---------- */
 const effects = [];
 
 export function spawnSkillEffect(key, position) {
   const skill = SKILLS[key];
-
   const ring = new THREE.Mesh(
     new THREE.RingGeometry(0.1, 0.2, 40),
     new THREE.MeshBasicMaterial({ color: skill.color, transparent: true, opacity: 0.95, side: THREE.DoubleSide })
   );
   ring.rotation.x = -Math.PI / 2;
-  ring.position.copy(position);
-  ring.position.y = 0.15;
+  ring.position.copy(position); ring.position.y = 0.15;
   scene.add(ring);
 
   const sphere = new THREE.Mesh(
     new THREE.SphereGeometry(0.5, 16, 12),
     new THREE.MeshBasicMaterial({ color: skill.color, transparent: true, opacity: 0.65 })
   );
-  sphere.position.copy(position);
-  sphere.position.y = 1.1;
+  sphere.position.copy(position); sphere.position.y = 1.1;
   scene.add(sphere);
 
   effects.push({ ring, sphere, maxRadius: skill.radius, t: 0, duration: 0.65 });
