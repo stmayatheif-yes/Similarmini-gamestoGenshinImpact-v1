@@ -17,9 +17,12 @@ export const player = {
 
 /* ---------- 建構 mesh ---------- */
 (function buildMesh() {
-  const skinMat   = new THREE.MeshStandardMaterial({ color: 0xffd7b5, roughness: 0.75 });
-  const clothMat  = new THREE.MeshStandardMaterial({ color: 0xf6f9ff, roughness: 0.65 });
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0x4fa8ff, roughness: 0.5, metalness: 0.15 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: 0xffd7b5, roughness: 0.75 });
+const clothMat = new THREE.MeshStandardMaterial({ color: 0xe3f4ff, roughness: 0.65 });
+const accentMat = new THREE.MeshStandardMaterial({ color: 0x3ba9ff, roughness: 0.5, metalness: 0.15 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x3a4a6b, roughness: 0.85 });
+
+player.mats = { cloth: clothMat, accent: accentMat, hair: hairMat };
 
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.75, 6, 16), clothMat);
   body.position.y = 1.02; body.castShadow = true;
@@ -268,4 +271,10 @@ export function updatePlayer(dt, time) {
   player.wings.scale.setScalar(Math.max(0.001, ws));
   player.wings.visible = ws > 0.02;
   if (player.wings.visible) player.wings.rotation.z = Math.sin(time * 8) * 0.07 * ws;
+
+  export function applyCharacterAppearance(char) {
+  player.mats.cloth.color.setHex(char.cloth);
+  player.mats.accent.color.setHex(char.color);
+  player.mats.hair.color.setHex(char.accent);
+}
 }
