@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Web Genshin Like</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #9ecfff; }
+    canvas { display: block; }
+    #hud {
+      position: fixed; left: 16px; bottom: 16px;
+      color: #fff; font: 14px/1.7 system-ui, sans-serif;
+      text-shadow: 0 1px 3px #0008; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div>WASD 移動 · 滑鼠拖曳轉視角</div>
+    <div>結晶：<b id="score">0</b> / <b id="total">0</b></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
