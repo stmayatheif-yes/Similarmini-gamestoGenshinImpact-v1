@@ -11,6 +11,8 @@ export const player = {
   invuln: 0,
   yaw: Math.PI,
   armL: null, armR: null, wings: null, slash: null,
+  
+  mats: {},
 };
 
 /* ---------- 建構 mesh ---------- */
