@@ -30,6 +30,18 @@ canvas { display: block; touch-action: none; }
 #hint { font-size: 12px; line-height: 1.6; opacity: .92; text-align: right; }
 #got { color: #b9f0ff; }
 
+/* 素材列 */
+.materials-row {
+  display: flex; gap: 10px; margin-top: 6px; font-size: 13px;
+}
+.mat {
+  display: inline-flex; align-items: center; gap: 3px;
+  opacity: 0.5; transition: opacity .25s, transform .22s;
+}
+.mat.has { opacity: 1; }
+.mat.bump { transform: scale(1.3); }
+.mat b { font-weight: 700; min-width: 10px; }
+
 #staminaWrap {
   position: fixed; left: 0; top: 0;
   width: 96px; height: 9px; border-radius: 999px;
@@ -87,41 +99,6 @@ canvas { display: block; touch-action: none; }
 #jumpBtn:active, #attackBtn:active { transform: scale(.93); }
 #jumpBtn.disabled { opacity: .42; }
 
-.enemy-bar {
-  position: fixed; left: 0; top: 0;
-  width: 54px; height: 7px; border-radius: 999px;
-  background: rgba(0,0,0,.55);
-  border: 1px solid rgba(255,255,255,.4);
-  overflow: hidden;
-  pointer-events: none; z-index: 7;
-  will-change: transform, opacity;
-  transition: opacity .15s;
-}
-.enemy-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#ff5c5c,#ffa94d); transition: width .12s; }
-
-.dmg-number {
-  position: fixed; left: 0; top: 0;
-  font-weight: 800; font-size: 18px;
-  text-shadow: 0 2px 4px rgba(0,0,0,.6);
-  pointer-events: none; z-index: 10;
-  transform: translate(-50%,-50%);
-  animation: dmgFloat .9s ease-out forwards;
-}
-@keyframes dmgFloat {
-  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.6); }
-  20%  { opacity: 1; transform: translate(-50%,-80%) scale(1.1); }
-  100% { opacity: 0; transform: translate(-50%,-180%) scale(1); }
-}
-
-#toast {
-  position: fixed; left: 50%; top: 16%; transform: translate(-50%,-8px);
-  padding: 10px 20px; border-radius: 999px;
-  background: rgba(12,32,52,.6); color: #fff; font-size: 14px;
-  opacity: 0; transition: opacity .3s, transform .3s;
-  pointer-events: none; z-index: 30; white-space: nowrap;
-}
-#toast.show { opacity: 1; transform: translate(-50%,0); }
-
 /* 技能按鈕 */
 #skillBtns {
   position: fixed;
@@ -157,7 +134,32 @@ canvas { display: block; touch-action: none; }
 .skill-btn.on-cd .cd-text { opacity: 1; }
 .skill-btn.on-cd { opacity: .85; }
 
-/* 反應文字 */
+.enemy-bar {
+  position: fixed; left: 0; top: 0;
+  width: 54px; height: 7px; border-radius: 999px;
+  background: rgba(0,0,0,.55);
+  border: 1px solid rgba(255,255,255,.4);
+  overflow: hidden;
+  pointer-events: none; z-index: 7;
+  will-change: transform, opacity;
+  transition: opacity .15s;
+}
+.enemy-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#ff5c5c,#ffa94d); transition: width .12s; }
+
+.dmg-number {
+  position: fixed; left: 0; top: 0;
+  font-weight: 800; font-size: 18px;
+  text-shadow: 0 2px 4px rgba(0,0,0,.6);
+  pointer-events: none; z-index: 10;
+  transform: translate(-50%,-50%);
+  animation: dmgFloat .9s ease-out forwards;
+}
+@keyframes dmgFloat {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(.6); }
+  20%  { opacity: 1; transform: translate(-50%,-80%) scale(1.1); }
+  100% { opacity: 0; transform: translate(-50%,-180%) scale(1); }
+}
+
 .reaction-text {
   position: fixed; left: 0; top: 0;
   font-weight: 900; font-size: 22px;
@@ -171,3 +173,12 @@ canvas { display: block; touch-action: none; }
   25%  { opacity: 1; transform: translate(-50%,-100%) scale(1.3); }
   100% { opacity: 0; transform: translate(-50%,-180%) scale(1); }
 }
+
+#toast {
+  position: fixed; left: 50%; top: 16%; transform: translate(-50%,-8px);
+  padding: 10px 20px; border-radius: 999px;
+  background: rgba(12,32,52,.6); color: #fff; font-size: 14px;
+  opacity: 0; transition: opacity .3s, transform .3s;
+  pointer-events: none; z-index: 30; white-space: nowrap;
+}
+#toast.show { opacity: 1; transform: translate(-50%,0); }
