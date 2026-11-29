@@ -2,32 +2,48 @@ import * as THREE from 'three';
 import { renderer, scene, camera, cam, sun } from './core.js';
 import { player, updatePlayer, tryJumpOrGlide, tryAttack } from './player.js';
 import { spawnSlimes, updateSlimes } from './slime.js';
-import { updateCombat } from './combat.js';
+import { updateCombat, doSkillDamage } from './combat.js';
 import { updateUI, showToast } from './ui.js';
 import { crystals, CRYSTAL_TOTAL } from './world.js';
+import { SKILLS, skillCD, canUseSkill, spawnSkillEffect, updateSkillCDs, updateSkillEffects } from './skills.js';
 
 /* ---------- 初始化 ---------- */
 spawnSlimes(4);
 document.getElementById('total').textContent = CRYSTAL_TOTAL;
 
 /* ---------- 按鈕 ---------- */
-document.getElementById('attackBtn').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  tryAttack();
+document.getElementById('attackBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); tryAttack(); });
+document.getElementById('jumpBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); tryJumpOrGlide(); });
+
+document.querySelectorAll('.skill-btn').forEach(btn => {
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    useSkill(btn.dataset.skill);
+  });
 });
-document.getElementById('jumpBtn').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  tryJumpOrGlide();
-});
+
+function useSkill(key) {
+  if (!canUseSkill(key)) return;
+  const skill = SKILLS[key];
+  skillCD[key] = skill.cd;
+  spawnSkillEffect(key, player.group.position);
+  doSkillDamage(player.group.position, skill.radius, skill.damage, skill.element);
+}
+
+/* ---------- 鍵盤 ---------- */
 addEventListener('keydown', (e) => {
-  if (e.code === 'Space' && !e.repeat) tryJumpOrGlide();
-  if (e.code === 'KeyJ' && !e.repeat) tryAttack();
+  if (e.repeat) return;
+  if (e.code === 'Space') tryJumpOrGlide();
+  if (e.code === 'KeyJ') tryAttack();
+  if (e.code === 'Digit1') useSkill('hydro');
+  if (e.code === 'Digit2') useSkill('cryo');
+  if (e.code === 'Digit3') useSkill('electro');
 });
 
 /* ---------- 提示 ---------- */
 document.getElementById('hint').innerHTML = matchMedia('(pointer: coarse)').matches
-  ? '拖曳畫面轉視角 · 左搖桿移動<br>右下：跳躍 / 滑翔 · 攻'
-  : '滑鼠拖曳轉視角 · WASD 移動 · Shift 衝刺<br>空白跳躍 / 滑翔 · J 攻擊';
+  ? '拖曳畫面轉視角 · 左搖桿移動<br>右下：跳 / 攻 · 技能水/冰/雷'
+  : '滑鼠轉視角 · WASD 移動 · Shift 衝刺<br>空白跳 · J 攻擊 · 1/2/3 元素技能';
 
 /* ---------- 相機跟隨 ---------- */
 const camTarget = new THREE.Vector3();
@@ -57,7 +73,6 @@ function tick(now) {
   last = now;
   const time = now / 1000;
 
-  // 復活
   if (player.hp <= 0 && respawnTimer <= 0) {
     respawnTimer = 2;
     showToast('你倒下了…');
@@ -76,8 +91,9 @@ function tick(now) {
 
   updateSlimes(dt, time);
   updateCombat();
+  updateSkillCDs(dt);
+  updateSkillEffects(dt);
 
-  // 受擊提示
   if (player.hp < lastHp) showToast(`受到 ${lastHp - player.hp} 傷害`);
   lastHp = player.hp;
 
@@ -109,14 +125,12 @@ function tick(now) {
   camera.position.lerp(camDesired, 1 - Math.exp(-16 * dt));
   camera.lookAt(camTarget);
 
-  // FOV
   const targetFov = player.sprinting ? 63 : 55;
   if (Math.abs(camera.fov - targetFov) > 0.02) {
     camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, 1 - Math.exp(-6 * dt));
     camera.updateProjectionMatrix();
   }
 
-  // 陽光跟隨
   sun.position.set(player.group.position.x + 45, 75, player.group.position.z + 30);
   sun.target.position.copy(player.group.position);
   sun.target.updateMatrixWorld();
