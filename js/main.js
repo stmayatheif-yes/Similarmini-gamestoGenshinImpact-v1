@@ -1,15 +1,39 @@
 import * as THREE from 'three';
 import { renderer, scene, camera, cam, sun } from './core.js';
 import { player, updatePlayer, tryJumpOrGlide, tryAttack } from './player.js';
-import { spawnSlimes, updateSlimes } from './slime.js';
+import { spawnSlimes, updateSlimes, updateSlimeSpawning } from './slime.js';
 import { updateCombat, doSkillDamage } from './combat.js';
 import { updateUI, showToast } from './ui.js';
 import { crystals, CRYSTAL_TOTAL } from './world.js';
 import { SKILLS, skillCD, canUseSkill, spawnSkillEffect, updateSkillCDs, updateSkillEffects } from './skills.js';
+import { updateDrops, setPickupCallback } from './drops.js';
+import { ELEMENT_INFO } from './elements.js';
 
 /* ---------- 初始化 ---------- */
 spawnSlimes(4);
 document.getElementById('total').textContent = CRYSTAL_TOTAL;
+
+/* ---------- 素材計數 + 拾取回調 ---------- */
+const materials = { pyro: 0, hydro: 0, cryo: 0, electro: 0, none: 0 };
+const matEls = {};
+document.querySelectorAll('#materialsRow .mat').forEach(el => {
+  matEls[el.dataset.el] = el;
+});
+
+setPickupCallback((el) => {
+  materials[el]++;
+  const wrap = matEls[el];
+  if (wrap) {
+    wrap.querySelector('b').textContent = materials[el];
+    wrap.classList.add('has');
+    wrap.classList.remove('bump');
+    void wrap.offsetWidth;
+    wrap.classList.add('bump');
+    setTimeout(() => wrap.classList.remove('bump'), 220);
+  }
+  const name = el === 'none' ? '微光結晶' : `${ELEMENT_INFO[el].name}之核`;
+  showToast(`獲得 ${name} +1`);
+});
 
 /* ---------- 按鈕 ---------- */
 document.getElementById('attackBtn').addEventListener('pointerdown', (e) => { e.preventDefault(); tryAttack(); });
@@ -90,9 +114,11 @@ function tick(now) {
   }
 
   updateSlimes(dt, time);
+  updateSlimeSpawning(dt);
   updateCombat();
   updateSkillCDs(dt);
   updateSkillEffects(dt);
+  updateDrops(dt, time, player.group.position);
 
   if (player.hp < lastHp) showToast(`受到 ${lastHp - player.hp} 傷害`);
   lastHp = player.hp;
