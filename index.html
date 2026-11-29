@@ -35,6 +35,26 @@
   #hint { font-size: 12px; line-height: 1.6; opacity: .92; text-align: right; }
   #score b { color: #b9f0ff; }
 
+  /* ---------- 體力條（跟隨角色） ---------- */
+  #staminaWrap {
+    position: fixed; left: 0; top: 0;
+    width: 96px; height: 9px; border-radius: 999px;
+    background: rgba(8,22,38,.5);
+    border: 1px solid rgba(255,255,255,.38);
+    box-shadow: 0 1px 6px rgba(0,0,0,.28);
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none; z-index: 8;
+    will-change: transform, opacity;
+    transition: opacity .25s;
+  }
+  #staminaBar {
+    height: 100%; width: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #9be86b, #ffe066);
+    transition: width .08s linear, background .2s;
+  }
+
   /* ---------- 虛擬搖桿 ---------- */
   #stick {
     position: fixed;
@@ -58,6 +78,30 @@
     will-change: transform; pointer-events: none;
   }
 
+  /* ---------- 跳躍 / 滑翔按鈕 ---------- */
+  #jumpBtn {
+    position: fixed;
+    right: max(24px, env(safe-area-inset-right));
+    bottom: max(34px, env(safe-area-inset-bottom));
+    width: 84px; height: 84px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.55);
+    background: radial-gradient(circle at 38% 30%, rgba(255,255,255,.38), rgba(255,255,255,.12));
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    color: #fff; font: 600 15px/1 inherit; font-family: inherit;
+    text-shadow: 0 1px 3px rgba(0,0,0,.45);
+    box-shadow: 0 8px 22px rgba(0,0,0,.18);
+    display: grid; place-items: center;
+    touch-action: none; z-index: 20;
+    outline: none; cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .1s, opacity .2s, background .15s;
+  }
+  #jumpBtn:active {
+    transform: scale(.93);
+    background: radial-gradient(circle at 38% 30%, rgba(255,255,255,.55), rgba(255,255,255,.22));
+  }
+  #jumpBtn.disabled { opacity: .42; }
+
   /* ---------- Toast ---------- */
   #toast {
     position: fixed; left: 50%; top: 16%; transform: translate(-50%, -8px);
@@ -76,6 +120,8 @@
   <div class="panel" id="hint">載入中…</div>
 </div>
 
+<div id="staminaWrap"><div id="staminaBar"></div></div>
+<button id="jumpBtn">跳</button>
 <div id="stick"><div id="knob"></div></div>
 <div id="toast"></div>
 
@@ -95,6 +141,7 @@ import * as THREE from 'three';
    ========================================================= */
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rand = (a, b) => a + Math.random() * (b - a);
+const damp = (k, dt) => 1 - Math.exp(-k * dt);   // 幀率無關插值係數
 function lerpAngle(a, b, t) {
   let d = (b - a) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
@@ -142,7 +189,6 @@ scene.add(sun.target);
 /* =========================================================
    3. 場景物件
    ========================================================= */
-// 地面
 const ground = new THREE.Mesh(
   new THREE.CircleGeometry(160, 72).rotateX(-Math.PI / 2),
   new THREE.MeshStandardMaterial({ color: 0x63a95e, roughness: 0.96, metalness: 0 })
@@ -150,7 +196,6 @@ const ground = new THREE.Mesh(
 ground.receiveShadow = true;
 scene.add(ground);
 
-// 遠方丘陵
 const hillMat = new THREE.MeshStandardMaterial({ color: 0x589a54, roughness: 1, flatShading: true });
 for (let i = 0; i < 18; i++) {
   const a = Math.random() * Math.PI * 2;
@@ -163,7 +208,6 @@ for (let i = 0; i < 18; i++) {
   scene.add(hill);
 }
 
-// 岩石
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x8f98a3, roughness: 1, flatShading: true });
 for (let i = 0; i < 30; i++) {
   const a = Math.random() * Math.PI * 2;
@@ -177,7 +221,6 @@ for (let i = 0; i < 30; i++) {
   scene.add(rock);
 }
 
-// 樹
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 1 });
 const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f8a4a, roughness: 0.95, flatShading: true });
 for (let i = 0; i < 16; i++) {
@@ -203,11 +246,11 @@ for (let i = 0; i < 16; i++) {
 /* =========================================================
    4. 角色
    ========================================================= */
-const player = new THREE.Group();   // 位置 + 朝向
-const avatar = new THREE.Group();   // 只負責上下浮動
+const player = new THREE.Group();
+const avatar = new THREE.Group();
 player.add(avatar);
 scene.add(player);
-player.rotation.y = Math.PI;        // 初始背對鏡頭
+player.rotation.y = Math.PI;
 
 const skinMat   = new THREE.MeshStandardMaterial({ color: 0xffd7b5, roughness: 0.75 });
 const clothMat  = new THREE.MeshStandardMaterial({ color: 0xf6f9ff, roughness: 0.65 });
@@ -256,6 +299,41 @@ for (const sx of [-1, 1]) {
   avatar.add(arm);
 }
 
+/* ---------- 滑翔翼 ---------- */
+const wingMat = new THREE.MeshStandardMaterial({
+  color: 0xcaf4ff, emissive: 0x54d8ff, emissiveIntensity: 0.75,
+  transparent: true, opacity: 0.9,
+  side: THREE.DoubleSide, roughness: 0.45, metalness: 0.1
+});
+
+function wingGeometry(dir) {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.05);
+  s.lineTo(1.5 * dir, 0.66);
+  s.lineTo(1.08 * dir, -0.02);
+  s.lineTo(1.4 * dir, -0.66);
+  s.lineTo(0, -0.2);
+  s.closePath();
+  return new THREE.ShapeGeometry(s);
+}
+
+const wings = new THREE.Group();
+wings.position.set(0, 1.32, -0.3);
+wings.visible = false;
+avatar.add(wings);
+
+const wingL = new THREE.Mesh(wingGeometry(1), wingMat);
+wingL.position.set(0.14, 0, 0);
+wingL.rotation.set(0, 0.5, 0.12);
+wings.add(wingL);
+
+const wingR = new THREE.Mesh(wingGeometry(-1), wingMat);
+wingR.position.set(-0.14, 0, 0);
+wingR.rotation.set(0, -0.5, -0.12);
+wings.add(wingR);
+
+let wingScale = 0;
+
 /* =========================================================
    5. 結晶
    ========================================================= */
@@ -299,6 +377,8 @@ for (let i = 0; i < CRYSTAL_COUNT; i++) {
 const cam = { yaw: 0, pitch: 0.42, dist: 8.8 };
 const camTarget = new THREE.Vector3(0, 1.4, 0);
 const camDesired = new THREE.Vector3();
+const _tmpVec = new THREE.Vector3();
+let camTargetY = 1.45;
 
 function camOffset(out) {
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
@@ -308,18 +388,54 @@ function camOffset(out) {
     Math.cos(cam.yaw) * cp * cam.dist
   );
 }
-// 初始相機位置（避免第一幀從原點飛過去）
-camera.position.copy(camTarget).add(camOffset(camDesired));
+camera.position.copy(camTarget).add(camOffset(_tmpVec));
 camera.lookAt(camTarget);
 
 /* =========================================================
-   7. 虛擬搖桿（Pointer Events：滑鼠 + 觸控通吃）
+   7. 角色物理與體力狀態
+   ========================================================= */
+const MAX_STAMINA = 100;
+const GRAVITY = -26;
+const JUMP_V = 10.2;
+const GLIDE_FALL = -1.8;
+
+const state = {
+  velY: 0,
+  grounded: true,
+  gliding: false,
+  sprinting: false,
+  sprintLock: false,
+  stamina: MAX_STAMINA,
+  lastConsume: -100
+};
+
+function consumeStamina(amount, time) {
+  state.stamina = Math.max(0, state.stamina - amount);
+  state.lastConsume = time;
+}
+
+/* 跳躍 / 展開滑翔 / 取消滑翔 */
+function tryJumpOrGlide() {
+  if (state.grounded) {
+    state.velY = JUMP_V;
+    state.grounded = false;
+    state.gliding = false;
+  } else if (state.gliding) {
+    state.gliding = false;                 // 收起翅膀，俯衝
+  } else if (state.velY < 0 && state.stamina > 5) {
+    state.gliding = true;                  // 下落中展開
+    consumeStamina(4, clock.elapsedTime);
+  }
+}
+
+/* =========================================================
+   8. 虛擬搖桿（Pointer Events）
    ========================================================= */
 const stickEl = document.getElementById('stick');
 const knobEl = document.getElementById('knob');
 const stickVec = { x: 0, y: 0 };
 let stickId = null;
-const STICK_R = 44;   // 搖桿最大位移（px）
+const STICK_R = 44;
 
 function stickCenter() {
   const r = stickEl.getBoundingClientRect();
@@ -366,7 +482,7 @@ stickEl.addEventListener('pointercancel', releaseStick);
 stickEl.addEventListener('lostpointercapture', releaseStick);
 
 /* =========================================================
-   8. 拖曳轉視角（畫布上的 pointer）
+   9. 拖曳轉視角
    ========================================================= */
 const canvas = renderer.domElement;
 let lookId = null;
@@ -398,18 +514,26 @@ canvas.addEventListener('pointerup', releaseLook);
 canvas.addEventListener('pointercancel', releaseLook);
 
 /* =========================================================
-   9. 鍵盤（桌面端）
+   10. 跳躍按鈕 + 鍵盤
    ========================================================= */
+const jumpBtn = document.getElementById('jumpBtn');
+
+jumpBtn.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  tryJumpOrGlide();
+});
+
 const keys = new Set();
 window.addEventListener('keydown', (e) => {
   keys.add(e.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Space' && !e.repeat) tryJumpOrGlide();
 });
 window.addEventListener('keyup', (e) => keys.delete(e.code));
 window.addEventListener('blur', () => keys.clear());
 
 /* =========================================================
-   10. HUD / Toast
+   11. HUD / Toast / 體力條
    ========================================================= */
 let got = 0;
 const gotEl = document.getElementById('got');
@@ -424,16 +548,22 @@ function showToast(msg) {
   toastTimer = setTimeout(() => toastEl.classList.remove('show'), 1100);
 }
 
-// 依裝置顯示不同操作提示
 document.getElementById('hint').innerHTML = matchMedia('(pointer: coarse)').matches
-  ? '拖曳畫面轉視角<br>左下搖桿移動'
-  : '滑鼠拖曳轉視角<br>WASD / 方向鍵移動';
+  ? '拖曳畫面轉視角<br>左下搖桿移動（推到底衝刺）<br>右下按鈕 跳躍 / 滑翔'
+  : '滑鼠拖曳轉視角<br>WASD 移動 · Shift 衝刺<br>空白鍵 跳躍 / 滑翔';
+
+const staminaWrap = document.getElementById('staminaWrap');
+const staminaBar = document.getElementById('staminaBar');
+const _sp = new THREE.Vector3();
 
 /* =========================================================
-   11. 主迴圈
+   12. 主迴圈
    ========================================================= */
 const clock = new THREE.Clock();
-const SPEED = 7.6;
+const WALK = 7.6;
+const SPRINT = 13.0;
+const GLIDE_MOVE = 8.2;
+const AIR_MOVE = 6.0;
 const MAX_RADIUS = 120;
 
 const vForward = new THREE.Vector3();
@@ -446,7 +576,7 @@ function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
 
-  /* ---- 輸入合成：搖桿 + 鍵盤 ---- */
+  /* ---------- 輸入合成 ---------- */
   let ix = stickVec.x;
   let iy = stickVec.y;
   if (keys.has('KeyW') || keys.has('ArrowUp'))    iy -= 1;
@@ -457,49 +587,122 @@ function tick() {
   const mag = Math.hypot(ix, iy);
   if (mag > 1) { ix /= mag; iy /= mag; }
 
-  /* ---- 以相機朝向為基準計算移動方向 ---- */
-  vForward.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)); // 遠離鏡頭
-  vRight.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
+  const stickMag = Math.hypot(stickVec.x, stickVec.y);
+  const shiftHeld = keys.has('ShiftLeft') || keys.has('ShiftRight');
 
+  /* ---------- 相機基準方向 ---------- */
+  vForward.set(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw));
+  vRight.set(Math.cos(cam.yaw), 0, -Math.sin(cam.yaw));
   vMove.set(0, 0, 0)
     .addScaledVector(vForward, -iy)
     .addScaledVector(vRight, ix);
 
   const moving = vMove.lengthSq() > 1e-4;
+  if (vMove.lengthSq() > 1) vMove.normalize();
+
+  /* ---------- 衝刺判定（帶遲滯，避免邊緣抖動） ---------- */
+  if (state.stamina <= 0.5) state.sprintLock = true;
+  if (state.sprintLock && state.stamina > 25) state.sprintLock = false;
+
+  state.sprinting =
+    state.grounded && !state.gliding && moving &&
+    (shiftHeld || stickMag > 0.9) &&
+    !state.sprintLock && state.stamina > 0.5;
+
+  /* ---------- 水平移動 ---------- */
+  let speed = WALK;
+  if (state.gliding) speed = GLIDE_MOVE;
+  else if (state.sprinting) speed = SPRINT;
+  else if (!state.grounded) speed = AIR_MOVE;
 
   if (moving) {
-    if (vMove.lengthSq() > 1) vMove.normalize();
-    player.position.addScaledVector(vMove, SPEED * dt);
+    player.position.addScaledVector(vMove, speed * dt);
 
-    // 圓形邊界
     const r = Math.hypot(player.position.x, player.position.z);
     if (r > MAX_RADIUS) {
       player.position.x *= MAX_RADIUS / r;
       player.position.z *= MAX_RADIUS / r;
     }
 
-    // 平滑轉向
     const targetYaw = Math.atan2(vMove.x, vMove.z);
-    player.rotation.y = lerpAngle(player.rotation.y, targetYaw, 1 - Math.exp(-14 * dt));
+    player.rotation.y = lerpAngle(player.rotation.y, targetYaw, damp(14, dt));
   }
 
-  /* ---- 跑步浮動 ---- */
-  bobT += dt * (moving ? 12 : 5);
-  avatar.position.y = moving ? Math.abs(Math.sin(bobT)) * 0.09 : Math.sin(bobT) * 0.015;
+  /* ---------- 體力消耗 / 回復 ---------- */
+  let consumed = false;
+  if (state.sprinting) { consumeStamina(22 * dt, time); consumed = true; }
+  if (state.gliding)   { consumeStamina(12 * dt, time); consumed = true; }
+  if (consumed) state.lastConsume = time;
 
-  /* ---- 相機跟隨 ---- */
-  camTarget.set(player.position.x, player.position.y + 1.45, player.position.z);
-  camDesired.copy(camTarget).add(camOffset(new THREE.Vector3()));
-  if (camDesired.y < 0.9) camDesired.y = 0.9;   // 不穿地
-  camera.position.lerp(camDesired, 1 - Math.exp(-16 * dt));
+  if (state.gliding && state.stamina <= 0) state.gliding = false;
+
+  if (!consumed && time - state.lastConsume > 0.7 && state.stamina < MAX_STAMINA) {
+    state.stamina = Math.min(MAX_STAMINA, state.stamina + 28 * dt);
+  }
+
+  /* ---------- 垂直物理 ---------- */
+  if (!state.grounded) {
+    if (state.gliding) {
+      state.velY = THREE.MathUtils.lerp(state.velY, GLIDE_FALL, damp(7, dt));
+    } else {
+      state.velY += GRAVITY * dt;
+      if (state.velY < -42) state.velY = -42;
+    }
+    player.position.y += state.velY * dt;
+
+    if (player.position.y <= 0) {
+      player.position.y = 0;
+      state.velY = 0;
+      state.grounded = true;
+      state.gliding = false;
+    }
+  }
+
+  /* ---------- 角色動畫 ---------- */
+  if (state.grounded) {
+    bobT += dt * (moving ? 12 : 5);
+    avatar.position.y = moving ? Math.abs(Math.sin(bobT)) * 0.09 : Math.sin(bobT) * 0.015;
+  } else {
+    avatar.position.y = THREE.MathUtils.lerp(avatar.position.y, 0, damp(10, dt));
+  }
+
+  const targetTilt = state.gliding ? 0.24 : 0;
+  avatar.rotation.x = THREE.MathUtils.lerp(avatar.rotation.x, targetTilt, damp(8, dt));
+
+  /* ---------- 翅膀 ---------- */
+  const targetWing = state.gliding ? 1 : 0;
+  wingScale = THREE.MathUtils.lerp(wingScale, targetWing, damp(12, dt));
+  wings.visible = wingScale > 0.02;
+  if (wings.visible) {
+    wings.scale.setScalar(Math.max(0.001, wingScale));
+    wings.rotation.z = Math.sin(time * 8) * 0.07 * wingScale;
+  }
+
+  /* ---------- 相機跟隨 ---------- */
+  camTargetY = THREE.MathUtils.lerp(camTargetY, player.position.y + 1.45, damp(9, dt));
+  camTarget.set(player.position.x, camTargetY, player.position.z);
+
+  const targetDist = state.gliding ? 10.4 : 8.8;
+  cam.dist = THREE.MathUtils.lerp(cam.dist, targetDist, damp(5, dt));
+
+  camDesired.copy(camTarget).add(camOffset(_tmpVec));
+  if (camDesired.y < 0.9) camDesired.y = 0.9;
+  camera.position.lerp(camDesired, damp(16, dt));
   camera.lookAt(camTarget);
 
-  /* ---- 陽光跟著玩家（維持陰影覆蓋） ---- */
+  /* ---------- 衝刺 FOV ---------- */
+  const targetFov = state.sprinting ? 63 : 55;
+  if (Math.abs(camera.fov - targetFov) > 0.02) {
+    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, damp(6, dt));
+    camera.updateProjectionMatrix();
+  }
+
+  /* ---------- 陽光跟隨 ---------- */
   sun.position.set(player.position.x + 45, 75, player.position.z + 30);
   sun.target.position.copy(player.position);
   sun.target.updateMatrixWorld();
 
-  /* ---- 結晶動畫 + 收集判定 ---- */
+  /* ---------- 結晶 ---------- */
   for (const c of crystals) {
     if (c.collected) continue;
 
@@ -515,20 +718,45 @@ function tick() {
       c.group.visible = false;
       got++;
       gotEl.textContent = got;
-      if (got === CRYSTAL_COUNT) {
-        showToast('✦ 全部結晶收集完成！');
-      } else {
-        showToast('結晶 +1');
-      }
+      showToast(got === CRYSTAL_COUNT ? '✦ 全部結晶收集完成！' : '結晶 +1');
     }
   }
+
+  /* ---------- 體力條 UI（跟隨角色） ---------- */
+  _sp.set(player.position.x, player.position.y + 2.5, player.position.z).project(camera);
+  const ratio = state.stamina / MAX_STAMINA;
+  const showStamina = _sp.z < 1 && ratio < 0.995;
+
+  if (showStamina) {
+    const sx = (_sp.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-_sp.y * 0.5 + 0.5) * window.innerHeight;
+    staminaWrap.style.transform =
+      `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
+    staminaBar.style.width = (ratio * 100).toFixed(1) + '%';
+    staminaBar.style.background = ratio < 0.28
+      ? 'linear-gradient(90deg,#ff9a4d,#ff5252)'
+      : 'linear-gradient(90deg,#9be86b,#ffe066)';
+  }
+  staminaWrap.style.opacity = showStamina ? '1' : '0';
+
+  /* ---------- 跳躍按鈕文字 / 狀態 ---------- */
+  let label = '跳';
+  let disabled = false;
+  if (state.gliding) {
+    label = '俯衝';
+  } else if (!state.grounded) {
+    if (state.velY < 0 && state.stamina > 5) label = '滑翔';
+    else { label = '跳'; disabled = true; }
+  }
+  if (jumpBtn.textContent !== label) jumpBtn.textContent = label;
+  jumpBtn.classList.toggle('disabled', disabled);
 
   renderer.render(scene, camera);
 }
 tick();
 
 /* =========================================================
-   12. 視窗尺寸變化
+   13. 視窗尺寸變化
    ========================================================= */
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -537,7 +765,6 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-// 阻止行動端雙指縮放 / 長按選單
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 </script>
