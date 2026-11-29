@@ -7,9 +7,7 @@
   <title>微光原野 · Web Genshin Like</title>
   <link rel="stylesheet" href="./styles.css" />
   <script type="importmap">
-  {
-    "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" }
-  }
+  { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
   </script>
 </head>
 <body>
@@ -29,24 +27,32 @@
         <span class="mat" data-el="none">✦<b>0</b></span>
       </div>
     </div>
-    <div class="panel" id="hint">載入中…</div>
+    <div style="display:flex;gap:8px;align-items:flex-start;">
+      <button id="upgradeBtn">升級</button>
+      <div class="panel" id="hint">載入中…</div>
+    </div>
   </div>
 
   <div id="staminaWrap"><div id="staminaBar"></div></div>
   <div id="enemyBars"></div>
   <div id="damageTexts"></div>
 
+  <div id="charBar"></div>
+
   <div id="stick"><div id="knob"></div></div>
 
-  <div id="skillBtns">
-    <button class="skill-btn" data-skill="hydro"><span class="icon">💧</span><span class="cd-text"></span></button>
-    <button class="skill-btn" data-skill="cryo"><span class="icon">❄</span><span class="cd-text"></span></button>
-    <button class="skill-btn" data-skill="electro"><span class="icon">⚡</span><span class="cd-text"></span></button>
-  </div>
-
+  <button id="skillBtn" data-skill="hydro"><span class="icon">💧</span><span class="cd-text"></span></button>
   <button id="attackBtn">攻</button>
   <button id="jumpBtn">跳</button>
   <div id="toast"></div>
+
+  <div id="upgradePanel">
+    <div class="up-panel">
+      <div class="up-title">角色強化</div>
+      <div id="upList"></div>
+      <button id="upClose">關閉</button>
+    </div>
+  </div>
 
   <script type="module" src="./js/main.js"></script>
 </body>
