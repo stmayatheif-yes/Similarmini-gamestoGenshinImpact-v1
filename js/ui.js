@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { camera } from './core.js';
 import { player } from './player.js';
 import { slimes } from './slime.js';
+import { SKILLS, skillCD } from './skills.js';
+import { ELEMENT_INFO } from './elements.js';
 
 const hpFill = document.getElementById('hpFill');
 const hpText = document.getElementById('hpText');
@@ -47,10 +49,7 @@ export function updateUI() {
 
   // 敵人血條
   for (const s of slimes) {
-    if (s.dead) {
-      if (s.bar) s.bar.style.opacity = '0';
-      continue;
-    }
+    if (s.dead) { if (s.bar) s.bar.style.opacity = '0'; continue; }
     if (!s.bar) {
       const bar = document.createElement('div');
       bar.className = 'enemy-bar';
@@ -67,9 +66,23 @@ export function updateUI() {
     s.bar.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`;
     s.barFill.style.width = (s.hp / s.maxHp * 100).toFixed(0) + '%';
   }
+
+  // 技能 CD
+  document.querySelectorAll('.skill-btn').forEach(btn => {
+    const key = btn.dataset.skill;
+    const cd = skillCD[key];
+    const cdText = btn.querySelector('.cd-text');
+    if (cd > 0) {
+      btn.classList.add('on-cd');
+      cdText.textContent = cd.toFixed(1);
+    } else {
+      btn.classList.remove('on-cd');
+    }
+  });
 }
 
-export function spawnDamageNumber(worldPos, amount, color = '#fff') {
+/* ---------- 傷害數字 ---------- */
+export function spawnDamageNumber(worldPos, amount, element, overrideColor) {
   _v.copy(worldPos).project(camera);
   if (_v.z > 1) return;
   const sx = (_v.x * 0.5 + 0.5) * innerWidth;
@@ -78,8 +91,24 @@ export function spawnDamageNumber(worldPos, amount, color = '#fff') {
   el.className = 'dmg-number';
   el.style.left = sx + 'px';
   el.style.top = sy + 'px';
-  el.style.color = color;
+  el.style.color = overrideColor || (element ? ELEMENT_INFO[element].css : '#ffffff');
   el.textContent = amount;
   damageTextsEl.appendChild(el);
   setTimeout(() => el.remove(), 900);
+}
+
+/* ---------- 反應文字 ---------- */
+export function showReactionText(worldPos, reaction) {
+  _v.copy(worldPos).project(camera);
+  if (_v.z > 1) return;
+  const sx = (_v.x * 0.5 + 0.5) * innerWidth;
+  const sy = (-_v.y * 0.5 + 0.5) * innerHeight;
+  const el = document.createElement('div');
+  el.className = 'reaction-text';
+  el.style.left = sx + 'px';
+  el.style.top = sy + 'px';
+  el.style.color = reaction.color;
+  el.textContent = reaction.name;
+  damageTextsEl.appendChild(el);
+  setTimeout(() => el.remove(), 1000);
 }
