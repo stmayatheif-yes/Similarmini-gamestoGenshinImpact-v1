@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { scene } from './core.js';
 import { player, applyDamage } from './player.js';
+import { getReaction, ELEMENT_INFO } from './elements.js';
 
 export const slimes = [];
 
@@ -14,6 +15,9 @@ const ATTACK_R = 1.9;
 const ATTACK_DMG = 10;
 const ATTACK_CD = 1.5;
 const WINDUP = 0.22;
+const ELEMENT_DURATION = 8;
+const BASE_COLOR = 0x7de0a8;
+const BASE_EMISSIVE = 0x2b8055;
 
 export function spawnSlimes(count = 4) {
   for (let i = 0; i < count; i++) {
@@ -26,14 +30,13 @@ export function spawnSlimes(count = 4) {
 function createSlime(x, z) {
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x7de0a8, emissive: 0x2b8055, emissiveIntensity: 0.3,
+    color: BASE_COLOR, emissive: BASE_EMISSIVE, emissiveIntensity: 0.3,
     roughness: 0.4, metalness: 0.05, transparent: true, opacity: 0.92
   });
   const body = new THREE.Mesh(baseGeo, mat);
   body.castShadow = true;
   body.position.y = 0.55;
   g.add(body);
-
   for (const sx of [-1, 1]) {
     const eye = new THREE.Mesh(eyeGeo, eyeMat);
     eye.position.set(0.22 * sx, 0.7, 0.6);
@@ -45,17 +48,57 @@ function createSlime(x, z) {
   slimes.push({
     group: g, body, mat,
     hp: 60, maxHp: 60,
-    state: 'idle',
-    speed: 3.5,
-    attackCD: 0,
-    attackWindup: 0,
-    hurt: 0,
-    knockX: 0, knockZ: 0,
+    state: 'idle', speed: 3.5,
+    attackCD: 0, attackWindup: 0,
+    hurt: 0, knockX: 0, knockZ: 0,
+    element: null, elementTimer: 0,
     bobPhase: Math.random() * Math.PI * 2,
-    dead: false,
-    deathTimer: 0,
+    dead: false, deathTimer: 0,
     bar: null, barFill: null,
   });
+}
+
+/* ---------- 元素反應傷害結算 ---------- */
+export function applyElementalDamage(s, damage, attackElement, fromDir, knockback = 9) {
+  if (s.dead) return { finalDamage: 0, reaction: null };
+
+  let finalDamage = damage;
+  let reaction = null;
+
+  if (s.element && s.element !== attackElement) {
+    reaction = getReaction(s.element, attackElement);
+    if (reaction) {
+      finalDamage = Math.round(damage * reaction.mult);
+      s.element = null;
+      s.elementTimer = 0;
+    } else {
+      s.element = attackElement;
+      s.elementTimer = ELEMENT_DURATION;
+    }
+  } else if (s.element === attackElement) {
+    s.elementTimer = ELEMENT_DURATION;
+  } else {
+    s.element = attackElement;
+    s.elementTimer = ELEMENT_DURATION;
+  }
+
+  const kb = reaction?.knockback ?? knockback;
+  damageSlime(s, finalDamage, fromDir, kb);
+  return { finalDamage, reaction };
+}
+
+export function damageSlime(s, amount, fromDir, knockback = 9) {
+  if (s.dead) return;
+  s.hp = Math.max(0, s.hp - amount);
+  s.hurt = 0.3;
+  s.knockX = fromDir.x * knockback;
+  s.knockZ = fromDir.z * knockback;
+  if (s.hp <= 0) {
+    s.dead = true;
+    s.deathTimer = 0.5;
+    s.body.visible = false;
+    if (s.bar) s.bar.style.opacity = '0';
+  }
 }
 
 export function updateSlimes(dt, time) {
@@ -73,24 +116,16 @@ export function updateSlimes(dt, time) {
     const dz = player.group.position.z - s.group.position.z;
     const dist = Math.hypot(dx, dz);
 
-    // 受擊
     if (s.hurt > 0) {
       s.hurt -= dt;
       s.group.position.x += s.knockX * dt;
       s.group.position.z += s.knockZ * dt;
       const k = 1 - Math.min(1, dt * 10);
-      s.knockX *= k;
-      s.knockZ *= k;
-    }
-    // 蓄力
-    else if (s.attackWindup > 0) {
+      s.knockX *= k; s.knockZ *= k;
+    } else if (s.attackWindup > 0) {
       s.attackWindup -= dt;
-      if (s.attackWindup <= 0) {
-        if (dist < ATTACK_R + 0.4) applyDamage(ATTACK_DMG);
-      }
-    }
-    // AI
-    else if (dist < SENSE_R && dist > 0.01) {
+      if (s.attackWindup <= 0 && dist < ATTACK_R + 0.4) applyDamage(ATTACK_DMG);
+    } else if (dist < SENSE_R && dist > 0.01) {
       if (dist > ATTACK_R) {
         s.state = 'chase';
         const nx = dx / dist, nz = dz / dist;
@@ -99,45 +134,38 @@ export function updateSlimes(dt, time) {
         s.group.rotation.y = Math.atan2(nx, nz);
       } else {
         s.state = 'attack';
-        if (s.attackCD <= 0) {
-          s.attackCD = ATTACK_CD;
-          s.attackWindup = WINDUP;
-        }
+        if (s.attackCD <= 0) { s.attackCD = ATTACK_CD; s.attackWindup = WINDUP; }
       }
     } else {
       s.state = 'idle';
     }
-
     if (s.attackCD > 0) s.attackCD -= dt;
 
-    // 彈跳動畫
     s.bobPhase += dt * (s.state === 'chase' ? 9 : 4);
     const bob = Math.abs(Math.sin(s.bobPhase)) * (s.state === 'chase' ? 0.16 : 0.08);
     s.body.position.y = 0.55 + bob;
     const squash = 1 - bob * 0.5;
     s.body.scale.set(1 + bob * 0.4, squash, 1 + bob * 0.4);
 
-    // 受擊發光
-    if (s.hurt > 0) {
+    // 元素附著計時 + 顏色
+    if (s.elementTimer > 0) {
+      s.elementTimer -= dt;
+      if (s.elementTimer <= 0) s.element = null;
+    }
+
+    if (s.element) {
+      const c = ELEMENT_INFO[s.element].color;
+      s.mat.color.setHex(c);
+      s.mat.emissive.setHex(c);
+      s.mat.emissiveIntensity = 0.55;
+    } else if (s.hurt > 0) {
+      s.mat.color.setHex(BASE_COLOR);
       s.mat.emissive.setHex(0xffffff);
       s.mat.emissiveIntensity = 0.9;
     } else {
-      s.mat.emissive.setHex(0x2b8055);
+      s.mat.color.setHex(BASE_COLOR);
+      s.mat.emissive.setHex(BASE_EMISSIVE);
       s.mat.emissiveIntensity = 0.3;
     }
-  }
-}
-
-export function damageSlime(s, amount, fromDir) {
-  if (s.dead) return;
-  s.hp = Math.max(0, s.hp - amount);
-  s.hurt = 0.3;
-  s.knockX = fromDir.x * 9;
-  s.knockZ = fromDir.z * 9;
-  if (s.hp <= 0) {
-    s.dead = true;
-    s.deathTimer = 0.5;
-    s.body.visible = false;
-    if (s.bar) s.bar.style.opacity = '0';
   }
 }
