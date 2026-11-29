@@ -1,13 +1,12 @@
 import * as THREE from 'three';
 import { player } from './player.js';
 import { slimes, damageSlime, applyElementalDamage } from './slime.js';
-import { ELEMENT } from './elements.js';
 import { spawnDamageNumber, showReactionText } from './ui.js';
+import { getActiveCharacter } from './characters.js';
+import { ATK_BASE, getAtkBonus } from './upgrade.js';
 
 const ATTACK_RANGE = 2.4;
 const ATTACK_HALF_ANGLE = Math.PI / 3;
-const ATTACK_DMG = 25;
-const PLAYER_ATTACK_ELEMENT = ELEMENT.PYRO;   // 普攻固定帶火
 
 const _hitPos = new THREE.Vector3();
 
@@ -20,7 +19,6 @@ export function updateCombat() {
   }
 }
 
-/* ---------- 反應的範圍濺射 ---------- */
 function applyReactionAoE(source, reaction, damage, fromDir) {
   const aoeDmg = Math.round(damage * 0.5);
   for (const other of slimes) {
@@ -40,6 +38,8 @@ function doPlayerHit() {
   if (!dir) return;
   const px = player.group.position.x;
   const pz = player.group.position.z;
+  const element = getActiveCharacter().element;
+  const dmg = ATK_BASE + getAtkBonus();
 
   for (const s of slimes) {
     if (s.dead) continue;
@@ -47,14 +47,12 @@ function doPlayerHit() {
     const dz = s.group.position.z - pz;
     const dist = Math.hypot(dx, dz);
     if (dist > ATTACK_RANGE + 0.6 || dist < 0.01) continue;
-
     const dot = (dx * dir.x + dz * dir.z) / dist;
     if (Math.acos(Math.max(-1, Math.min(1, dot))) > ATTACK_HALF_ANGLE) continue;
 
-    const result = applyElementalDamage(s, ATTACK_DMG, PLAYER_ATTACK_ELEMENT, dir);
-
+    const result = applyElementalDamage(s, dmg, element, dir);
     _hitPos.set(s.group.position.x, s.group.position.y + 1.2, s.group.position.z);
-    spawnDamageNumber(_hitPos, result.finalDamage, PLAYER_ATTACK_ELEMENT);
+    spawnDamageNumber(_hitPos, result.finalDamage, element);
     if (result.reaction) {
       showReactionText(_hitPos, result.reaction);
       if (result.reaction.aoe) applyReactionAoE(s, result.reaction, result.finalDamage, dir);
@@ -62,7 +60,6 @@ function doPlayerHit() {
   }
 }
 
-/* ---------- 技能傷害（圓形 AOE） ---------- */
 export function doSkillDamage(centerPos, radius, damage, element) {
   for (const s of slimes) {
     if (s.dead) continue;
@@ -76,7 +73,6 @@ export function doSkillDamage(centerPos, radius, damage, element) {
       : new THREE.Vector3(0, 0, 1);
 
     const result = applyElementalDamage(s, damage, element, dir);
-
     _hitPos.set(s.group.position.x, s.group.position.y + 1.2, s.group.position.z);
     spawnDamageNumber(_hitPos, result.finalDamage, element);
     if (result.reaction) {
