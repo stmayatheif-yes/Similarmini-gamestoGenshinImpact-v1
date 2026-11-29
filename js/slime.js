@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { scene } from './core.js';
 import { player, applyDamage } from './player.js';
 import { getReaction, ELEMENT_INFO } from './elements.js';
+import { spawnDrop } from './drops.js';
 
 export const slimes = [];
 
@@ -18,6 +19,11 @@ const WINDUP = 0.22;
 const ELEMENT_DURATION = 8;
 const BASE_COLOR = 0x7de0a8;
 const BASE_EMISSIVE = 0x2b8055;
+
+/* ---------- 刷新 ---------- */
+const TARGET_COUNT = 4;
+const RESPAWN_INTERVAL = 3.5;
+let respawnTimer = RESPAWN_INTERVAL;
 
 export function spawnSlimes(count = 4) {
   for (let i = 0; i < count; i++) {
@@ -43,6 +49,7 @@ function createSlime(x, z) {
     g.add(eye);
   }
   g.position.set(x, 0, z);
+  g.scale.setScalar(0.001);
   scene.add(g);
 
   slimes.push({
@@ -53,12 +60,35 @@ function createSlime(x, z) {
     hurt: 0, knockX: 0, knockZ: 0,
     element: null, elementTimer: 0,
     bobPhase: Math.random() * Math.PI * 2,
+    spawnScale: 0,
     dead: false, deathTimer: 0,
     bar: null, barFill: null,
   });
 }
 
-/* ---------- 元素反應傷害結算 ---------- */
+export function updateSlimeSpawning(dt) {
+  let alive = 0;
+  for (const s of slimes) if (!s.dead) alive++;
+  if (alive >= TARGET_COUNT) { respawnTimer = RESPAWN_INTERVAL; return; }
+  respawnTimer -= dt;
+  if (respawnTimer > 0) return;
+  respawnTimer = RESPAWN_INTERVAL;
+
+  const px = player.group.position.x;
+  const pz = player.group.position.z;
+  for (let tries = 0; tries < 12; tries++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = 20 + Math.random() * 22;
+    const x = px + Math.cos(a) * r;
+    const z = pz + Math.sin(a) * r;
+    if (Math.hypot(x, z) > 112) continue;
+    createSlime(x, z);
+    return;
+  }
+  createSlime(px + 22, pz);
+}
+
+/* ---------- 元素傷害 ---------- */
 export function applyElementalDamage(s, damage, attackElement, fromDir, knockback = 9) {
   if (s.dead) return { finalDamage: 0, reaction: null };
 
@@ -93,23 +123,41 @@ export function damageSlime(s, amount, fromDir, knockback = 9) {
   s.hurt = 0.3;
   s.knockX = fromDir.x * knockback;
   s.knockZ = fromDir.z * knockback;
+
   if (s.hp <= 0) {
     s.dead = true;
     s.deathTimer = 0.5;
     s.body.visible = false;
     if (s.bar) s.bar.style.opacity = '0';
+
+    // 掉落（跟随死亡时附着的元素，没附着则掉通用微光）
+    const dropEl = s.element || null;
+    const count = 1 + (Math.random() < 0.35 ? 1 : 0);
+    for (let i = 0; i < count; i++) spawnDrop(s.group.position, dropEl);
   }
 }
 
 export function updateSlimes(dt, time) {
-  for (const s of slimes) {
+  for (let i = slimes.length - 1; i >= 0; i--) {
+    const s = slimes[i];
+
     if (s.dead) {
       if (s.deathTimer > 0) {
         s.deathTimer -= dt;
         s.group.scale.setScalar(Math.max(0.001, s.deathTimer / 0.5));
-        if (s.deathTimer <= 0) scene.remove(s.group);
+        if (s.deathTimer <= 0) {
+          scene.remove(s.group);
+          if (s.bar) { s.bar.remove(); s.bar = null; }
+          slimes.splice(i, 1);
+        }
       }
       continue;
+    }
+
+    // 出生縮放
+    if (s.spawnScale < 1) {
+      s.spawnScale = Math.min(1, s.spawnScale + dt * 4);
+      s.group.scale.setScalar(s.spawnScale);
     }
 
     const dx = player.group.position.x - s.group.position.x;
@@ -147,7 +195,6 @@ export function updateSlimes(dt, time) {
     const squash = 1 - bob * 0.5;
     s.body.scale.set(1 + bob * 0.4, squash, 1 + bob * 0.4);
 
-    // 元素附著計時 + 顏色
     if (s.elementTimer > 0) {
       s.elementTimer -= dt;
       if (s.elementTimer <= 0) s.element = null;
