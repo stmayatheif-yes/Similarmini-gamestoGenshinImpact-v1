@@ -282,11 +282,13 @@ export function updatePlayer(dt, time) {
     player.group.position.y += player.velY * dt;
 
     if (player.group.position.y <= 0) {
-      player.group.position.y = 0;
-      player.velY = 0;
-      player.grounded = true;
-      player.gliding = false;
-    }
+  player.group.position.y = 0;
+  player.velY = 0;
+  const wasAirborne = !player.grounded;
+  player.grounded = true;
+  player.gliding = false;
+  if (wasAirborne) sfx.land();
+}
   }
 
   /* ---------- 攻擊計時 + 弧光 ---------- */
