@@ -47,6 +47,23 @@ canvas { display: block; touch-action: none; }
 }
 #upgradeBtn:active { transform: scale(.96); }
 
+.icon-btn {
+  pointer-events: auto;
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,.4);
+  background: rgba(12,32,52,.45);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  color: #fff; font-size: 16px; line-height: 1;
+  display: grid; place-items: center;
+  cursor: pointer; outline: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 4px 12px rgba(0,0,0,.15);
+  transition: transform .1s, background .15s;
+}
+.icon-btn:active { transform: scale(.92); }
+.icon-btn.off { opacity: .5; }
+
 #staminaWrap {
   position: fixed; left: 0; top: 0;
   width: 96px; height: 9px; border-radius: 999px;
@@ -119,7 +136,6 @@ canvas { display: block; touch-action: none; }
 }
 #skillBtn.on-cd .cd-text { opacity: 1; }
 
-/* 角色栏 */
 #charBar {
   position: fixed;
   right: max(16px, env(safe-area-inset-right));
@@ -204,7 +220,6 @@ canvas { display: block; touch-action: none; }
 }
 #toast.show { opacity: 1; transform: translate(-50%,0); }
 
-/* 升級面板 */
 #upgradePanel {
   position: fixed; inset: 0;
   background: rgba(6,18,32,.55);
@@ -268,3 +283,16 @@ canvas { display: block; touch-action: none; }
   cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 #upClose:active { transform: scale(.97); }
+
+.danger-link {
+  display: block;
+  width: 100%; margin-top: 6px;
+  padding: 8px;
+  background: transparent;
+  border: none;
+  color: rgba(255,120,120,.8);
+  font: 500 12px/1 inherit; font-family: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.danger-link:hover { color: rgba(255,160,160,1); }
