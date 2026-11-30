@@ -202,6 +202,11 @@ export function renderUpgradePanel() {
       }
     });
   });
+  // 重置存档（由 main.js 注入 window.__resetSave）
+const resetBtn = document.getElementById('resetSaveBtn');
+if (resetBtn) {
+  resetBtn.onclick = () => { if (window.__resetSave) window.__resetSave(); };
+}
 }
 
 export function openUpgradePanel() {
