@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from './audio.js';
 import { scene, cam, keys, stickVec } from './core.js';
 import { getSpeedBonus } from './upgrade.js';
 
