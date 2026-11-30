@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sfx } from './audio.js';
 import { player } from './player.js';
 import { slimes, damageSlime, applyElementalDamage } from './slime.js';
 import { spawnDamageNumber, showReactionText } from './ui.js';
