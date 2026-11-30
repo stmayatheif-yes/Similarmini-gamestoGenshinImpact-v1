@@ -153,11 +153,13 @@ export function tryJumpOrGlide() {
     player.velY = 10.2;
     player.grounded = false;
     player.gliding = false;
+    sfx.jump();
   } else if (player.gliding) {
     player.gliding = false;
   } else if (player.velY < 0 && player.stamina > 5) {
     player.gliding = true;
     consume(4);
+    sfx.glide();
   }
 }
 
@@ -169,6 +171,7 @@ export function tryAttack() {
   player.attackCD = 0.42;
   player.attacking = 0.32;
   player.hitDone = false;
+  sfx.swing();
   const dir = new THREE.Vector3(Math.sin(player.yaw), 0, Math.cos(player.yaw));
   player.attackDir = dir;
   player.slash.position.set(
@@ -190,6 +193,7 @@ export function applyDamage(amount) {
   if (player.invuln > 0) return;
   player.hp = Math.max(0, player.hp - amount);
   player.invuln = 0.6;
+  sfx.hurt();
 }
 
 /* =========================================================
