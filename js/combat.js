@@ -52,12 +52,14 @@ function doPlayerHit() {
     if (Math.acos(Math.max(-1, Math.min(1, dot))) > ATTACK_HALF_ANGLE) continue;
 
     const result = applyElementalDamage(s, dmg, element, dir);
-    _hitPos.set(s.group.position.x, s.group.position.y + 1.2, s.group.position.z);
-    spawnDamageNumber(_hitPos, result.finalDamage, element);
-    if (result.reaction) {
-      showReactionText(_hitPos, result.reaction);
-      if (result.reaction.aoe) applyReactionAoE(s, result.reaction, result.finalDamage, dir);
-    }
+sfx.hit();
+_hitPos.set(s.group.position.x, s.group.position.y + 1.2, s.group.position.z);
+spawnDamageNumber(_hitPos, result.finalDamage, element);
+if (result.reaction) {
+  showReactionText(_hitPos, result.reaction);
+  sfx.reaction();
+  if (result.reaction.aoe) applyReactionAoE(s, result.reaction, result.finalDamage, dir);
+}
   }
 }
 
@@ -74,11 +76,13 @@ export function doSkillDamage(centerPos, radius, damage, element) {
       : new THREE.Vector3(0, 0, 1);
 
     const result = applyElementalDamage(s, damage, element, dir);
-    _hitPos.set(s.group.position.x, s.group.position.y + 1.2, s.group.position.z);
-    spawnDamageNumber(_hitPos, result.finalDamage, element);
-    if (result.reaction) {
-      showReactionText(_hitPos, result.reaction);
-      if (result.reaction.aoe) applyReactionAoE(s, result.reaction, result.finalDamage, dir);
-    }
+sfx.hitStrong();
+_hitPos.set(s.group.position.x, s.group.position.y + 1.2, s.group.position.z);
+spawnDamageNumber(_hitPos, result.finalDamage, element);
+if (result.reaction) {
+  showReactionText(_hitPos, result.reaction);
+  sfx.reaction();
+  if (result.reaction.aoe) applyReactionAoE(s, result.reaction, result.finalDamage, dir);
+}
   }
 }
